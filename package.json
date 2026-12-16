@@ -1,0 +1,36 @@
+{
+  "name": "rapida-frontdesk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-tenant AI voice receptionist for clinics and restaurants on AWS Free Tier",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm run dev --workspace @rapida/backend",
+    "dev:frontend": "npm run dev --workspace @rapida/frontend",
+    "build": "npm run typecheck && npm run build:backend && npm run build:frontend",
+    "build:backend": "node scripts/build-backend.mjs",
+    "build:frontend": "npm run build --workspace @rapida/frontend",
+    "typecheck": "npm run typecheck --workspace @rapida/shared && npm run typecheck --workspace @rapida/backend && npm run typecheck --workspace @rapida/frontend",
+    "test": "npm run test --workspace @rapida/backend && npm run test --workspace @rapida/frontend",
+    "check": "npm run typecheck && npm run test && npm run build:backend && npm run build:frontend",
+    "check:template": "node scripts/check-template.mjs",
+    "deploy:backend": "npm run build:backend && sam deploy",
+    "deploy:frontend": "node scripts/deploy-frontend.mjs",
+    "format": "prettier --write \"{backend,frontend,shared}/src/**/*.{ts,tsx,css}\" \"*.{json,yml,yaml,md}\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "esbuild": "^0.24.0",
+    "prettier": "^3.4.1",
+    "typescript": "^5.7.2",
+    "yaml": "^2.6.1"
+  }
+}

@@ -1,0 +1,144 @@
+name: Deploy AWS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-aws-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  STACK_NAME: ${{ vars.STACK_NAME || 'rapida-frontdesk' }}
+  STAGE_NAME: ${{ vars.STAGE_NAME || 'prod' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Validate SAM template
+        run: npm run check:template
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: rapida-frontdesk-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up AWS SAM CLI
+        uses: aws-actions/setup-sam@v2
+
+      - name: Build backend
+        run: npm run build:backend
+
+      - name: Build SAM application
+        run: sam build --template-file template.yaml
+
+      - name: Deploy backend stack
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          SARVAM_TOOL_SECRET: ${{ secrets.SARVAM_TOOL_SECRET }}
+          SARVAM_WEBHOOK_SECRET: ${{ secrets.SARVAM_WEBHOOK_SECRET }}
+          SARVAM_TOOL_SECRETS: ${{ vars.SARVAM_TOOL_SECRETS }}
+          SARVAM_WEBHOOK_SECRETS: ${{ vars.SARVAM_WEBHOOK_SECRETS }}
+          SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL || vars.SUPER_ADMIN_EMAIL }}
+          SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
+          PLATFORM_ADMIN_EMAILS: ${{ vars.PLATFORM_ADMIN_EMAILS }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+        run: |
+          params=(
+            "StageName=$STAGE_NAME"
+            "GeminiModel=$GEMINI_MODEL"
+            "GeminiApiKey=$GEMINI_API_KEY"
+            "TwilioAuthToken=$TWILIO_AUTH_TOKEN"
+            "SarvamToolSecret=${SARVAM_TOOL_SECRET:-}"
+            "SarvamToolSecrets=${SARVAM_TOOL_SECRETS:-}"
+            "SarvamWebhookSecret=${SARVAM_WEBHOOK_SECRET:-}"
+            "SarvamWebhookSecrets=${SARVAM_WEBHOOK_SECRETS:-}"
+            "SuperAdminEmail=${SUPER_ADMIN_EMAIL:-}"
+            "SuperAdminPassword=${SUPER_ADMIN_PASSWORD:-}"
+            "AllowedOrigins=${ALLOWED_ORIGINS:-*}"
+          )
+          if [ -n "$PLATFORM_ADMIN_EMAILS" ]; then
+            params+=("PlatformAdminEmails=$PLATFORM_ADMIN_EMAILS")
+          fi
+          sam deploy \
+            --template-file .aws-sam/build/template.yaml \
+            --stack-name "$STACK_NAME" \
+            --region "$AWS_REGION" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides "${params[@]}"
+
+      - name: Read stack outputs
+        id: stack
+        run: |
+          output() {
+            aws cloudformation describe-stacks \
+              --stack-name "$STACK_NAME" \
+              --region "$AWS_REGION" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" \
+              --output text
+          }
+          {
+            echo "api_url=$(output ApiUrl)"
+            echo "user_pool_id=$(output UserPoolId)"
+            echo "user_pool_client_id=$(output UserPoolClientId)"
+            echo "frontend_url=$(output FrontendUrl)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and deploy frontend
+        env:
+          VITE_API_URL: ${{ steps.stack.outputs.api_url }}
+          VITE_AUTH_MODE: cognito
+          VITE_COGNITO_USER_POOL_ID: ${{ steps.stack.outputs.user_pool_id }}
+          VITE_COGNITO_CLIENT_ID: ${{ steps.stack.outputs.user_pool_client_id }}
+          VITE_APP_NAME: Rapida Frontdesk
+        run: |
+          npm run build:frontend
+          npm run deploy:frontend
+
+      - name: Publish deployment summary
+        run: |
+          {
+            echo "### Rapida Frontdesk deployed"
+            echo ""
+            echo "- Frontend: ${{ steps.stack.outputs.frontend_url }}"
+            echo "- API: ${{ steps.stack.outputs.api_url }}"
+            echo "- Twilio voice webhook: ${{ steps.stack.outputs.api_url }}/webhooks/twilio/voice"
+            echo "- Twilio status webhook: ${{ steps.stack.outputs.api_url }}/webhooks/twilio/status"
+            echo "- Sarvam tool URL pattern: ${{ steps.stack.outputs.api_url }}/webhooks/sarvam/{tenantId}/tools/{toolName}"
+            echo "- Sarvam post-call webhook pattern: ${{ steps.stack.outputs.api_url }}/webhooks/sarvam/{tenantId}/call-completed"
+            echo "- Sarvam manifest (authenticated): ${{ steps.stack.outputs.api_url }}/api/sarvam/manifest"
+          } >> "$GITHUB_STEP_SUMMARY"

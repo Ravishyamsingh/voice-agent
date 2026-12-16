@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "rapida-frontdesk"
+resolve_s3 = true
+confirm_changeset = false
+capabilities = "CAPABILITY_IAM"
+region = "us-east-1"
+parameter_overrides = "GeminiApiKey=\"\" GeminiModel=\"gemini-2.5-flash\" TwilioAuthToken=\"\" PlatformAdminEmails=\"\" AllowedOrigins=\"*\""
