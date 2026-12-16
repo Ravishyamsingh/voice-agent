@@ -19,7 +19,7 @@ const rawConfigSchema = z.object({
   SUPER_ADMIN_EMAIL: z.string().optional(),
   SUPER_ADMIN_PASSWORD: z.string().optional(),
   PLATFORM_ADMIN_EMAILS: z.string().default(""),
-  PUBLIC_API_URL: z.string().default("http://localhost:3001"),
+  PUBLIC_API_URL: z.string().default(""),
   ALLOWED_ORIGINS: z.string().default("http://localhost:5173"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
@@ -103,7 +103,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   const raw = parsed.data;
-  const publicApiUrl = raw.PUBLIC_API_URL.replace(/\/+$/, "");
+  const configuredPublicApiUrl = raw.PUBLIC_API_URL.trim().replace(/\/+$/, "");
+  const publicApiUrl = configuredPublicApiUrl || "http://localhost:3001";
 
   if (raw.NODE_ENV === "production" && raw.AUTH_MODE === "dev") {
     throw new Error("AUTH_MODE=dev is not allowed when NODE_ENV=production");
@@ -125,7 +126,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (raw.AUTH_MODE === "dev" && (!raw.DEV_JWT_SECRET || raw.DEV_JWT_SECRET.length < 24)) {
     throw new Error("DEV_JWT_SECRET must be at least 24 characters when AUTH_MODE=dev");
   }
-  if (!publicApiUrl.startsWith("http")) {
+  if (configuredPublicApiUrl && !configuredPublicApiUrl.startsWith("http")) {
     throw new Error("PUBLIC_API_URL must be an absolute http(s) URL");
   }
 

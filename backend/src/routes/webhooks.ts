@@ -3,6 +3,7 @@ import type { AppEnv } from "../context";
 import type { VoiceService } from "../voice/service";
 import { validateTwilioSignature } from "../voice/signature";
 import { unavailableResponse } from "../voice/twiml";
+import { resolvePublicApiUrl } from "../public-url";
 import type { RouteDependencies } from "./context";
 
 export interface WebhookDependencies extends RouteDependencies {
@@ -69,7 +70,12 @@ export function webhookRoutes(deps: WebhookDependencies): Hono<AppEnv> {
     }
 
     try {
-      const xml = await deps.voice.handleIncoming({ callSid, from, to });
+      const xml = await deps.voice.handleIncoming({
+        callSid,
+        from,
+        to,
+        publicApiUrl: resolvePublicApiUrl(c.req.url, deps.config.publicApiUrl),
+      });
       return twiml(c, xml);
     } catch (error) {
       deps.logger.error("twilio.voice.failed", { callSid, error });
@@ -99,6 +105,7 @@ export function webhookRoutes(deps: WebhookDependencies): Hono<AppEnv> {
       const xml = await deps.voice.handleTurn({
         callSid,
         speech: params.SpeechResult ?? "",
+        publicApiUrl: resolvePublicApiUrl(c.req.url, deps.config.publicApiUrl),
       });
       return twiml(c, xml);
     } catch (error) {

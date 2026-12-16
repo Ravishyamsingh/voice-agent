@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppConfig } from "../config";
+import { resolvePublicApiUrl } from "../public-url";
 import type { AppEnv } from "../context";
 import { forbidden } from "../errors";
 import type { RouteDependencies } from "./context";
@@ -218,7 +219,7 @@ export function sarvamApiRoutes(deps: RouteDependencies): Hono<AppEnv> {
     const tenant = c.get("auth").tenant;
     if (!tenant) throw forbidden("This account does not have a workspace");
 
-    const base = deps.config.publicApiUrl.replace(/\/+$/, "");
+    const base = resolvePublicApiUrl(c.req.url, deps.config.publicApiUrl);
     const agents = await deps.store.listAgents(tenant.id);
     const toolSecretConfigured = Boolean(
       deps.config.sarvamToolSecret || deps.config.sarvamToolSecrets[tenant.id],

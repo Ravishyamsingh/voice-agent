@@ -69,7 +69,13 @@ export class VoiceService {
     this.toolbox = new VoiceToolbox(deps.store, deps.now);
   }
 
-  async handleIncoming(input: { callSid: string; from: string; to: string }): Promise<string> {
+  async handleIncoming(input: {
+    callSid: string;
+    from: string;
+    to: string;
+    publicApiUrl?: string;
+  }): Promise<string> {
+    const publicApiUrl = (input.publicApiUrl ?? this.deps.publicApiUrl).replace(/\/+$/, "");
     const { store, logger } = this.deps;
     const phone = await store.getPhoneNumber(input.to.trim());
 
@@ -109,7 +115,7 @@ export class VoiceService {
       }
       return gatherResponse(
         lastAssistant?.text ?? agent.greeting,
-        `${this.deps.publicApiUrl}/webhooks/twilio/turn`,
+        `${publicApiUrl}/webhooks/twilio/turn`,
         voiceOptions(agent),
       );
     }
@@ -149,12 +155,17 @@ export class VoiceService {
 
     return gatherResponse(
       greeting,
-      `${this.deps.publicApiUrl}/webhooks/twilio/turn`,
+      `${publicApiUrl}/webhooks/twilio/turn`,
       voiceOptions(agent),
     );
   }
 
-  async handleTurn(input: { callSid: string; speech: string }): Promise<string> {
+  async handleTurn(input: {
+    callSid: string;
+    speech: string;
+    publicApiUrl?: string;
+  }): Promise<string> {
+    const publicApiUrl = (input.publicApiUrl ?? this.deps.publicApiUrl).replace(/\/+$/, "");
     const { store, logger, llm, now } = this.deps;
     const call = await store.getCall(input.callSid);
     if (!call) {
@@ -209,7 +220,7 @@ export class VoiceService {
       await store.updateCall(call.id, { transcript });
       return gatherResponse(
         prompt,
-        `${this.deps.publicApiUrl}/webhooks/twilio/turn`,
+        `${publicApiUrl}/webhooks/twilio/turn`,
         voiceOptions(agent),
       );
     }
@@ -383,7 +394,7 @@ export class VoiceService {
     }
     return gatherResponse(
       safeFinalText,
-      `${this.deps.publicApiUrl}/webhooks/twilio/turn`,
+      `${publicApiUrl}/webhooks/twilio/turn`,
       voiceOptions(agent),
     );
   }

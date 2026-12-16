@@ -170,7 +170,6 @@ Resources:
           SUPER_ADMIN_EMAIL: !Ref SuperAdminEmail
           SUPER_ADMIN_PASSWORD: !Ref SuperAdminPassword
           PLATFORM_ADMIN_EMAILS: !Ref PlatformAdminEmails
-          PUBLIC_API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
           ALLOWED_ORIGINS: !Ref AllowedOrigins
           GEMINI_API_KEY: !Ref GeminiApiKey
           GEMINI_MODEL: !Ref GeminiModel
