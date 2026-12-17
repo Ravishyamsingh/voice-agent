@@ -18,7 +18,7 @@
     "build": "npm run typecheck && npm run build:backend && npm run build:frontend",
     "build:backend": "node scripts/build-backend.mjs",
     "package:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-lambda.ps1",
-    "build:frontend": "npm run build --workspace @rapida/frontend",
+    "build:frontend": "npm run build --workspace @rapida/frontend && node scripts/copy-frontend-dist.mjs",
     "typecheck": "npm run typecheck --workspace @rapida/shared && npm run typecheck --workspace @rapida/backend && npm run typecheck --workspace @rapida/frontend",
     "test": "npm run test --workspace @rapida/backend && npm run test --workspace @rapida/frontend",
     "check": "npm run typecheck && npm run test && npm run build:backend && npm run build:frontend",

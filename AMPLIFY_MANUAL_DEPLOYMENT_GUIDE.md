@@ -719,6 +719,7 @@ Set `SARVAM_TOOL_SECRET` and `SARVAM_WEBHOOK_SECRET` in Lambda. For per-tenant s
 | Twilio returns `403 Invalid signature` | Webhook URL or Auth Token mismatch | Match the exact URL and `TWILIO_AUTH_TOKEN`; set `PUBLIC_API_URL` correctly |
 | Amplify build fails on Node version | Build image is older than Node 22 | Set Node 22 in Amplify build settings or keep the `nvm` lines in `amplify.yml` |
 | Amplify build fails on `npm ci` | Lockfile/workspace issue | Run `npm ci` locally, commit `package-lock.json`, and redeploy |
+| Amplify error `build output directory does not exist: ./dist` | Amplify used its default build spec instead of `amplify.yml`, so it looked for output in the repo root | `npm run build:frontend` mirrors the Vite output to both `frontend/dist` and `dist`; redeploy. If it still fails, set the app root to the repository root and the artifact base directory to `frontend/dist` |
 
 ---
 
