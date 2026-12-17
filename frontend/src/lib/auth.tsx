@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { Amplify } from "aws-amplify";
-import { fetchAuthSession, signIn, signOut as cognitoSignOut } from "aws-amplify/auth";
+import {
+  fetchAuthSession,
+  signIn,
+  signInWithRedirect,
+  signOut as cognitoSignOut,
+} from "aws-amplify/auth";
 import type { MeResponse, Role, Vertical } from "@rapida/shared";
 import { ApiError, createApiClient, type ApiClient } from "./api";
 
@@ -19,18 +24,33 @@ const authMode: "dev" | "cognito" =
     : "cognito";
 const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID ?? "";
 const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID ?? "";
+const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN ?? "";
 const cognitoConfigured =
   authMode === "cognito" && Boolean(userPoolId) && Boolean(userPoolClientId);
 
 if (cognitoConfigured) {
+  const redirectUri = window.location.origin;
   Amplify.configure({
     Auth: {
       Cognito: {
         userPoolId,
         userPoolClientId,
-        loginWith: { email: true },
+        loginWith: {
+          email: true,
+          ...(cognitoDomain
+            ? {
+                oauth: {
+                  domain: cognitoDomain,
+                  scopes: ["openid", "email", "profile"],
+                  redirectSignIn: [redirectUri],
+                  redirectSignOut: [redirectUri],
+                  responseType: "code" as const,
+                },
+              }
+                : {}),
+          },
+        },
       },
-    },
   });
 }
 
@@ -44,6 +64,7 @@ interface AuthContextValue {
   cognitoConfigured: boolean;
   signInDev: (role: Role, vertical: Vertical) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => Promise<MeResponse | null>;
 }
@@ -207,6 +228,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [startSession],
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!cognitoConfigured || !cognitoDomain) {
+      throw new Error(
+        "Google sign-in is not configured yet. Use email and password or ask the platform admin to configure Google OAuth.",
+      );
+    }
+    await signInWithRedirect({ provider: "Google" });
+  }, []);
+
   const signOut = useCallback(async () => {
     clearSession();
     if (cognitoConfigured) {
@@ -253,10 +283,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cognitoConfigured,
       signInDev,
       signInWithPassword,
+      signInWithGoogle,
       signOut,
       refreshMe,
     }),
-    [token, me, status, sessionError, api, signInDev, signInWithPassword, signOut, refreshMe],
+    [
+      token,
+      me,
+      status,
+      sessionError,
+      api,
+      signInDev,
+      signInWithPassword,
+      signInWithGoogle,
+      signOut,
+      refreshMe,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,81 +1,89 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, CalendarCheck, Eye, EyeOff, Headphones, Mail, MessageSquare, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  CalendarCheck,
-  Loader2,
-  MessageSquare,
-  ShieldCheck,
-  Stethoscope,
-  UtensilsCrossed,
-} from "lucide-react";
-import type { Role, Vertical } from "@rapida/shared";
 import { Logo } from "../components/Logo";
-import { Button, Field, Input } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import "./LoginPage.css";
 
-interface DemoAccess {
-  label: string;
-  detail: string;
-  role: Role;
-  vertical: Vertical;
-  icon: typeof Stethoscope;
-}
-
-const DEMO_ACCESS: DemoAccess[] = [
-  {
-    label: "Clinic user",
-    detail: "Bookings, calls, and full clinic settings",
-    role: "user",
-    vertical: "clinic",
-    icon: Stethoscope,
-  },
-  {
-    label: "Restaurant user",
-    detail: "Reservations, calls, and full food business settings",
-    role: "user",
-    vertical: "restaurant",
-    icon: UtensilsCrossed,
-  },
-  {
-    label: "Super admin",
-    detail: "Manage every workspace on the platform",
-    role: "platform_admin",
-    vertical: "clinic",
-    icon: ShieldCheck,
-  },
-];
-
-function landingPath(role: Role, needsOnboarding: boolean): string {
+function landingPath(role: string | undefined, needsOnboarding: boolean): string {
   if (role === "platform_admin") return "/admin";
   if (needsOnboarding) return "/onboarding";
   return "/dashboard";
 }
 
+function GoogleMark() {
+  return (
+    <svg className="login-provider__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.51 5.51 0 0 1-2.39 3.62v3h3.87c2.27-2.09 3.56-5.17 3.56-8.65Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.13 0-5.79-2.11-6.74-4.95H1.26v3.1A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.26 14.3A7.22 7.22 0 0 1 4.88 12c0-.8.14-1.58.38-2.3V6.6H1.26A12 12 0 0 0 0 12c0 1.94.46 3.77 1.26 5.4l4-3.1Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.6 4.59 1.8l3.44-3.45C17.94 1.07 15.24 0 12 0A12 12 0 0 0 1.26 6.6l4 3.1C6.21 6.86 8.87 4.75 12 4.75Z"
+      />
+    </svg>
+  );
+}
+
+const stories = [
+  {
+    quote: "Every caller arrives with context, so our team can help instead of starting from zero.",
+    label: "Brown Girl Hut workspace",
+    initials: "BG",
+    tone: "warm",
+  },
+  {
+    quote: "Reservations, orders, and callback requests stay in one calm front-desk workflow.",
+    label: "Restaurant operations",
+    initials: "RO",
+    tone: "cool",
+  },
+  {
+    quote: "The team keeps serving customers even when the front desk is busy.",
+    label: "Rapida Frontdesk",
+    initials: "RF",
+    tone: "violet",
+  },
+] as const;
+
 export function LoginPage() {
-  const { token, me, status, authMode, cognitoConfigured, signInDev, signInWithPassword, signOut } =
-    useAuth();
+  const {
+    token,
+    me,
+    status,
+    authMode,
+    signInWithPassword,
+    signInWithGoogle,
+  } = useAuth();
   const navigate = useNavigate();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<"password" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!token || status !== "ready" || !me) return;
-    navigate(landingPath(me.profile?.role ?? "user", me.needsOnboarding), {
-      replace: true,
-    });
+    navigate(landingPath(me.profile?.role, me.needsOnboarding), { replace: true });
   }, [token, status, me, navigate]);
 
-  async function useDemo(access: DemoAccess) {
-    setPending(access.label);
+  async function useGoogle() {
+    setPending("google");
     setError(null);
     try {
-      await signInDev(access.role, access.vertical);
+      await signInWithGoogle();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "The demo sign-in failed.");
+      setError(cause instanceof Error ? cause.message : "Google sign-in failed.");
       setPending(null);
     }
   }
@@ -87,196 +95,155 @@ export function LoginPage() {
     try {
       await signInWithPassword(email, password);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
+      setError(cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : "Sign-in failed.");
       setPending(null);
     }
   }
 
   if (token && status === "checking") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="flex items-center gap-3 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
-          Loading your workspace
-        </div>
+      <div className="login-loading">
+        <div className="login-loading__spinner" aria-hidden="true" />
+        Loading your workspace
       </div>
     );
   }
 
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-slate-950 px-12 py-12 lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-24 top-10 h-80 w-80 rounded-full bg-brand-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-16 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
-        <div className="relative">
+    <div className="login-page">
+      <aside className="login-brand" aria-label="About Rapida Frontdesk">
+        <div className="login-brand__top">
           <Logo tone="light" />
         </div>
 
-        <div className="relative mt-auto max-w-lg pb-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-300">
-            AI voice receptionist
+        <div className="login-brand__hero">
+          <p className="login-eyebrow">AI VOICE RECEPTIONIST</p>
+          <h1>Never miss another call at the front desk.</h1>
+          <p>
+            Rapida Frontdesk keeps every call, reservation, order, and customer message moving
+            calmly while your team focuses on the people in front of them.
           </p>
-          <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight text-white">
-            Never miss another call at the front desk.
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-slate-400">
-            Rapida Frontdesk answers every call, books directly into your day, and takes detailed
-            messages when your team is busy with customers.
-          </p>
+        </div>
 
-          <div className="mt-10 space-y-4">
-            {[
-              {
-                icon: CalendarCheck,
-                title: "Books while you work",
-                detail: "Appointments and reservations land on your calendar in real time.",
-              },
-              {
-                icon: MessageSquare,
-                title: "Every message has context",
-                detail: "Caller name, number, reason, and a full transcript, ready to action.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Built for your team",
-                detail: "Owners configure the agent. Staff see exactly what they need.",
-              },
-            ].map((item) => (
-              <div key={item.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-brand-300 ring-1 ring-inset ring-white/10">
-                  <item.icon className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-slate-200">{item.title}</p>
-                  <p className="text-sm text-slate-500">{item.detail}</p>
-                </div>
-              </div>
+        <div className="login-stories" aria-label="How teams use Rapida Frontdesk">
+          <div className="login-stories__track">
+            {[...stories, ...stories].map((story, index) => (
+              <figure className="login-story" key={`${story.label}-${index}`}>
+                <blockquote>“{story.quote}”</blockquote>
+                <figcaption>
+                  <span className={`login-story__avatar login-story__avatar--${story.tone}`}>
+                    {story.initials}
+                  </span>
+                  <span>
+                    <strong>{story.label}</strong>
+                    <small>Rapida Frontdesk</small>
+                  </span>
+                </figcaption>
+              </figure>
             ))}
           </div>
         </div>
 
-        <p className="relative text-xs text-slate-600">
-          Rapida Frontdesk runs on AWS serverless infrastructure.
-        </p>
-      </section>
-
-      <section className="flex flex-col px-5 py-8 sm:px-10 lg:px-14">
-        <div className="lg:hidden">
-          <Logo />
+        <div className="login-brand__trust">
+          <div className="login-brand__rule">
+            <span>Built for teams that answer every call</span>
+          </div>
+          <div className="login-brand__marks" aria-label="Rapida Frontdesk capabilities">
+            <span><Headphones aria-hidden="true" /> Calls</span>
+            <span><CalendarCheck aria-hidden="true" /> Bookings</span>
+            <span><MessageSquare aria-hidden="true" /> Messages</span>
+            <span><UtensilsCrossed aria-hidden="true" /> Orders</span>
+          </div>
         </div>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
-              Sign in to your workspace
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-500">
-              {authMode === "dev"
-                ? "Use a demo role to explore, or sign in with a client account created by the platform admin."
-                : "Use the email and password from your Cognito account."}
-            </p>
+        <p className="login-brand__legal">© 2026 Rapida Frontdesk. All rights reserved.</p>
+      </aside>
+
+      <main className="login-auth">
+        <section className="login-panel" aria-labelledby="signin-title">
+          <div className="login-panel__heading">
+            <p className="login-panel__kicker">RAPIDA FRONTDESK</p>
+            <h2 id="signin-title">Welcome back!</h2>
+            <p>Sign in to manage your business workspace.</p>
           </div>
 
           {error ? (
-            <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="login-error" role="alert">
               {error}
             </div>
           ) : null}
 
-          {authMode === "dev" ? (
-            <div className="mt-7 space-y-2.5">
-              {DEMO_ACCESS.map((access) => (
-                <button
-                  key={access.label}
-                  type="button"
-                  onClick={() => void useDemo(access)}
-                  disabled={pending !== null}
-                  className="focus-ring group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-sm transition hover:border-brand-300 hover:bg-brand-50/40 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition group-hover:bg-brand-100 group-hover:text-brand-700">
-                    {pending === access.label ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <access.icon className="h-5 w-5" />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-900">{access.label}</span>
-                    <span className="block text-xs text-slate-500">{access.detail}</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:text-brand-600" />
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {authMode === "dev" ? (
-            <div className="mt-7 flex items-center gap-3">
-              <span className="h-px flex-1 bg-slate-200" />
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                Client account
-              </span>
-              <span className="h-px flex-1 bg-slate-200" />
-            </div>
-          ) : null}
-
-          <form
-            className={authMode === "dev" ? "mt-5 space-y-4" : "mt-7 space-y-4"}
-            onSubmit={(event) => void usePassword(event)}
+          <button
+            className="login-google"
+            type="button"
+            onClick={() => void useGoogle()}
+            disabled={pending !== null || authMode === "dev"}
           >
-            {authMode === "cognito" && !cognitoConfigured ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                Cognito is selected but not configured. Add the user pool ID and app client ID to
-                the frontend environment.
-              </div>
-            ) : null}
-            <Field label="Email" htmlFor="email">
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
-            <Field label="Password" htmlFor="password">
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
-            <Button
-              type="submit"
-              className="w-full"
-              loading={pending === "password"}
-              disabled={authMode === "cognito" && !cognitoConfigured}
-            >
-              Sign in
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            <GoogleMark />
+            <span>{pending === "google" ? "Opening Google…" : "Continue with Google"}</span>
+          </button>
+
+          <div className="login-divider" role="separator">
+            <span>Or use your email and password</span>
+          </div>
+
+          <form className="login-form" onSubmit={(event) => void usePassword(event)}>
+            <label className="login-field">
+              <span>Email</span>
+              <span className="login-input-wrap">
+                <Mail aria-hidden="true" />
+                <input
+                  type="email"
+                  autoComplete="username"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </span>
+            </label>
+
+            <label className="login-field">
+              <span>Password</span>
+              <span className="login-input-wrap">
+                <ShieldCheck aria-hidden="true" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+                <button
+                  className="login-password-toggle"
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((value) => !value)}
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                </button>
+              </span>
+            </label>
+
+            <button className="login-submit" type="submit" disabled={pending !== null}>
+              {pending === "password" ? "Signing in…" : "Sign in"}
+              <ArrowRight aria-hidden="true" />
+            </button>
           </form>
 
-          {token ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="mt-6 text-sm font-medium text-slate-500 hover:text-slate-700"
-            >
-              Use a different account
-            </button>
-          ) : null}
-
-          <p className="mt-10 text-xs leading-relaxed text-slate-400">
-            By signing in you agree to use this workspace only for your business. Call recordings
-            and transcripts are handled according to your local regulations.
+          <p className="login-security">
+            Your calls, bookings, and customer messages stay inside your secure workspace.
           </p>
-        </div>
-      </section>
+        </section>
+
+        <nav className="login-footer" aria-label="Legal">
+          <a href="#terms">Terms</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#support">Support</a>
+        </nav>
+      </main>
     </div>
   );
 }
