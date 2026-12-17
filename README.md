@@ -81,6 +81,20 @@ npm run check:template
 
 The frontend test configuration allows an empty test directory while UI tests are being added. Backend API and voice behavior tests run with Vitest.
 
+## Manual AWS Console deployment (Amplify + Lambda)
+
+If you prefer to set up AWS manually in the Console, use [`AMPLIFY_MANUAL_DEPLOYMENT_GUIDE.md`](AMPLIFY_MANUAL_DEPLOYMENT_GUIDE.md). It covers:
+
+- GitHub repository setup and Amplify Hosting connection
+- DynamoDB single-table and `GSI1` creation
+- Cognito user pool and browser app client
+- Lambda IAM role, function, environment variables, and deployment ZIP
+- API Gateway proxy routes and the `prod` stage
+- Amplify build settings, environment variables, and SPA rewrite rule
+- Twilio/Sarvam webhook URLs and post-deploy checks
+
+The manual path uses **Amplify Hosting for the frontend** and the existing **Hono API on Lambda + API Gateway** for the backend. Amplify Data/AppSync is not used because the backend is a custom REST API.
+
 ## Deploying AWS infrastructure
 
 The SAM template creates:

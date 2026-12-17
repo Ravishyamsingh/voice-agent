@@ -1,10 +1,9 @@
 name: Deploy AWS
 
 on:
+  # Manual Amplify deployment is the default. Re-add a push trigger if you
+  # want the optional SAM/GitHub Actions deployment instead.
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read

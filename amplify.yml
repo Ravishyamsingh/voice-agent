@@ -1,0 +1,21 @@
+version: 1
+
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm use 22 || nvm install 22
+        - npm ci
+    build:
+      commands:
+        - npm run build:frontend
+  artifacts:
+    baseDirectory: frontend/dist
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+      - shared/node_modules/**/*
+      - backend/node_modules/**/*
+      - frontend/node_modules/**/*

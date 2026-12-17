@@ -14,6 +14,5 @@ await build({
   sourcemap: true,
   minify: false,
   legalComments: "none",
-  external: ["@aws-sdk/client-dynamodb", "@aws-sdk/lib-dynamodb"],
   logLevel: "info",
 });
