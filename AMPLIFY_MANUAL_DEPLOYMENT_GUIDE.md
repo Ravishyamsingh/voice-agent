@@ -11,7 +11,9 @@ This guide sets up the production deployment **manually in the AWS Console**:
 
 > **Important:** this project's backend is a custom Hono REST API, not an Amplify Data/AppSync API. Amplify Hosting is used for the frontend and its GitHub build pipeline. The API is deployed as a Lambda function behind API Gateway so the existing `/api/*` and `/webhooks/*` routes keep working unchanged. You do **not** need Amplify Data/AppSync for this repo.
 
-Use the **same AWS region** for DynamoDB, Cognito, Lambda, and API Gateway. The examples use `ap-south-1` (Mumbai), which is the recommended region for India. Replace it everywhere if you choose another region.
+Use the **same AWS region** for DynamoDB, Lambda, and API Gateway. The examples use `ap-south-1` (Mumbai), which is the recommended region for India. Replace it everywhere if you choose another region.
+
+The Cognito user pool normally lives in the same region too. If you created it in a different region (for example the Console default `us-east-1`), set the Lambda variable `COGNITO_REGION` to the user pool's region and use that region in the Cognito IAM resource ARN. The browser app only needs the pool ID and app client ID; Amplify reads the region from the pool ID prefix (`us-east-1_...`).
 
 ---
 
@@ -276,6 +278,12 @@ Create an inline policy named `rapida-frontdesk-runtime` with this JSON. Replace
 
 The DynamoDB permissions cover normal CRUD, queries on `GSI1`, and the transactional order/stock writes. The Cognito permissions let the backend create client logins and the Super Admin account.
 
+Use the account ID of the AWS account you are deploying to, not an example or old account ID. The DynamoDB ARNs use the Lambda's region (`AWS_REGION`), while the Cognito ARN must use the **user pool's region** (`COGNITO_REGION`), for example:
+
+```json
+"Resource": "arn:aws:cognito-idp:us-east-1:317538169442:userpool/us-east-1_nhwRv0B7N"
+```
+
 Save the role and copy its ARN. You need it when creating the Lambda function.
 
 ---
@@ -355,9 +363,10 @@ Then open **Runtime settings** → **Edit** and confirm:
 | `AUTH_MODE` | `cognito` |
 | `STORE_MODE` | `dynamo` |
 | `LOG_LEVEL` | `info` |
-| `AWS_REGION` | `ap-south-1` |
+| `AWS_REGION` | `ap-south-1` (DynamoDB) |
+| `COGNITO_REGION` | The user pool's region, e.g. `us-east-1`; leave empty to use `AWS_REGION` |
 | `TABLE_NAME` | `rapida-frontdesk` |
-| `COGNITO_USER_POOL_ID` | Your user pool ID |
+| `COGNITO_USER_POOL_ID` | Your user pool ID (for example `us-east-1_nhwRv0B7N`) |
 | `COGNITO_CLIENT_ID` | Your app client ID |
 | `SUPER_ADMIN_EMAIL` | Your Super Admin email |
 | `SUPER_ADMIN_PASSWORD` | Your Super Admin password |

@@ -27,7 +27,7 @@ export function createCognitoAccountProvisioner(config: AppConfig): AccountProvi
     throw new Error("COGNITO_USER_POOL_ID is required to provision client accounts");
   }
   const userPoolId = config.cognitoUserPoolId;
-  const client = new CognitoIdentityProviderClient({ region: config.region });
+  const client = new CognitoIdentityProviderClient({ region: config.cognitoRegion });
 
   return {
     async createUser(input: CreateAccountInput): Promise<ProvisionedAccount> {

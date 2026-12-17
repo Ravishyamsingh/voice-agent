@@ -12,6 +12,11 @@ const rawConfigSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   AWS_REGION: z.string().min(1).default("us-east-1"),
+  // Optional region for the Cognito user pool when it differs from AWS_REGION.
+  // Defaults to AWS_REGION. The backend Lambda and the Cognito user pool can
+  // live in different regions (for example Lambda in ap-south-1 and Cognito in
+  // us-east-1). DynamoDB always uses AWS_REGION.
+  COGNITO_REGION: z.string().optional(),
   TABLE_NAME: z.string().min(1).default("rapida-frontdesk"),
   COGNITO_USER_POOL_ID: z.string().optional(),
   COGNITO_CLIENT_ID: z.string().optional(),
@@ -43,6 +48,7 @@ export interface AppConfig {
   port: number;
   logLevel: "debug" | "info" | "warn" | "error";
   region: string;
+  cognitoRegion: string;
   tableName: string;
   cognitoUserPoolId: string | null;
   cognitoClientId: string | null;
@@ -146,6 +152,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: raw.PORT,
     logLevel: raw.LOG_LEVEL,
     region: raw.AWS_REGION,
+    cognitoRegion: raw.COGNITO_REGION?.trim() || raw.AWS_REGION,
     tableName: raw.TABLE_NAME,
     cognitoUserPoolId: raw.COGNITO_USER_POOL_ID ?? null,
     cognitoClientId: raw.COGNITO_CLIENT_ID ?? null,

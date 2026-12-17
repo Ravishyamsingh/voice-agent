@@ -7,7 +7,7 @@ export function createCognitoVerifier(config: AppConfig): TokenVerifier {
     throw new Error("Cognito configuration is incomplete");
   }
 
-  const issuer = `https://cognito-idp.${config.region}.amazonaws.com/${config.cognitoUserPoolId}`;
+  const issuer = `https://cognito-idp.${config.cognitoRegion}.amazonaws.com/${config.cognitoUserPoolId}`;
   const jwks = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
 
   return async (token: string): Promise<TokenClaims> => {
