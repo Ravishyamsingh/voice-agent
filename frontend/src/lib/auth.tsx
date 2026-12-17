@@ -83,46 +83,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [token, clearSession],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-
-    if (!token) {
-      setMe(null);
-      setSessionError(null);
-      setStatus("ready");
-      return;
-    }
-
-    setStatus("checking");
-    setSessionError(null);
-    api
-      .get<MeResponse>("/auth/me")
-      .then((response) => {
-        if (cancelled) return;
-        setMe(response);
-        setSessionError(null);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        if (error instanceof ApiError && error.status === 401) {
-          clearSession();
-          return;
-        }
-        setSessionError(
-          error instanceof ApiError
-            ? error.message
-            : "Your account could not be loaded. Check the API connection.",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setStatus("ready");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [api, token, clearSession]);
-
   const startSession = useCallback((nextToken: string) => {
     try {
       localStorage.setItem(TOKEN_KEY, nextToken);
@@ -133,6 +93,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("checking");
     setToken(nextToken);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function restoreOrValidateSession() {
+      // Amplify stores its Cognito session separately from the app token. If
+      // only the app token was cleared, signIn() throws
+      // UserAlreadyAuthenticatedException instead of restoring the session.
+      if (!token && cognitoConfigured) {
+        try {
+          const session = await fetchAuthSession();
+          const idToken = session.tokens?.idToken?.toString();
+          if (idToken) {
+            if (!cancelled) startSession(idToken);
+            return;
+          }
+        } catch {
+          // No Cognito session to restore. Continue as an unauthenticated user.
+        }
+      }
+
+      if (cancelled) return;
+      if (!token) {
+        setMe(null);
+        setSessionError(null);
+        setStatus("ready");
+        return;
+      }
+
+      setStatus("checking");
+      setSessionError(null);
+      try {
+        const response = await api.get<MeResponse>("/auth/me");
+        if (cancelled) return;
+        setMe(response);
+        setSessionError(null);
+      } catch (error: unknown) {
+        if (cancelled) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+          return;
+        }
+        setSessionError(
+          error instanceof ApiError
+            ? error.message
+            : "Your account could not be loaded. Check the API connection.",
+        );
+      } finally {
+        if (!cancelled) setStatus("ready");
+      }
+    }
+
+    void restoreOrValidateSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [api, token, clearSession, cognitoConfigured, startSession]);
 
   const signInDev = useCallback(
     async (role: Role, vertical: Vertical) => {
@@ -162,7 +180,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           "Cognito is not configured. Set VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID.",
         );
       }
-      const result = await signIn({ username: email, password });
+      let result;
+      try {
+        result = await signIn({ username: email, password });
+      } catch (error) {
+        if (error instanceof Error && error.name === "UserAlreadyAuthenticatedException") {
+          const session = await fetchAuthSession();
+          const idToken = session.tokens?.idToken?.toString();
+          if (idToken) {
+            startSession(idToken);
+            return;
+          }
+        }
+        throw error;
+      }
       if (!result.isSignedIn) {
         throw new Error(
           `Additional sign-in step required: ${result.nextStep.signInStep}. Finish it in the AWS Cognito console.`,
