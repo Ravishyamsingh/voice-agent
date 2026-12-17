@@ -1,19 +1,4 @@
 {
   "name": "rapida-frontdesk",
-  "env": {
-    "production": {
-      "VITE_API_URL": "https://kueqx2br36.execute-api.ap-south-1.amazonaws.com/prod",
-      "VITE_AUTH_MODE": "cognito",
-      "VITE_COGNITO_USER_POOL_ID": "us-east-1_nhwRv0B7N",
-      "VITE_COGNITO_CLIENT_ID": "30qecp2c55tt4dkubjh1mfsqea",
-      "VITE_APP_NAME": "Rapida Frontdesk"
-    },
-    "preview": {
-      "VITE_API_URL": "https://kueqx2br36.execute-api.ap-south-1.amazonaws.com/prod",
-      "VITE_AUTH_MODE": "cognito",
-      "VITE_COGNITO_USER_POOL_ID": "us-east-1_nhwRv0B7N",
-      "VITE_COGNITO_CLIENT_ID": "30qecp2c55tt4dkubjh1mfsqea",
-      "VITE_APP_NAME": "Rapida Frontdesk"
-    }
-  }
+  "spa_fallback": "/index.html"
 }
